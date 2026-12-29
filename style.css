@@ -1,7 +1,7 @@
 :root {
   color-scheme: light dark;
   --page: #f2f2f7; --card: #fff; --ink: #0b0f0d; --ink2: #64666b; --line: #d5d5da; --grid: #e6e6ea;
-  --fill: #7676801f; --bar: #f2f2f7d9; --glass: #ffffffd9; --seg: #fff;
+  --fill: #7676801f; --bar: #f2f2f7d9; --seg: #fff;
   --tint: #047857; --btn: #047857; --wash: #d9f3e8; --bad: #c8102e; --badwash: #fde4e7; --warn: #8a5a00; --warnwash: #fdf0d2; --switch: #34c759;
   --in: #00b894; --out: #f47230; --prev: #a5a7ad;
   --c-Logement: #257de0; --c-Alimentation: #f47230; --c-Transport: #00b894; --c-Factures: #f2a600; --c-Famille: #ee7fac; --c-Santé: #008a17; --c-Loisirs: #6a4ce2; --c-Autre: #85878d; --c-Revenu: #047857;
@@ -9,7 +9,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #000; --card: #1c1c1e; --ink: #fff; --ink2: #a1a1a8; --line: #3d3d41; --grid: #333336;
-    --fill: #7676803d; --bar: #000000b8; --glass: #2a2a2dd9; --seg: #636366;
+    --fill: #7676803d; --bar: #000000b8; --seg: #636366;
     --tint: #34d399; --wash: #0b3b2d; --bad: #ff7a72; --badwash: #44191b; --warn: #ffc65c; --warnwash: #3d2f0d; --switch: #30d158;
     --in: #00a888; --out: #e76624; --prev: #77797f;
     --c-Logement: #338ced; --c-Alimentation: #e76624; --c-Transport: #00a888; --c-Factures: #d28e05; --c-Famille: #e24d8b; --c-Santé: #0aac23; --c-Loisirs: #9887ef; --c-Autre: #85878d;
@@ -52,7 +52,7 @@ svg.i { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: currentColo
 #openSettings { background: var(--fill); border-radius: 50%; }
 
 /* Onglets */
-#tabs { position: fixed; z-index: 3; left: 50%; bottom: calc(env(safe-area-inset-bottom) * .6 + 12px); transform: translateX(-50%); width: min(100vw - 32px, 420px); display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; padding: 5px; border-radius: 34px; background: var(--glass); backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 8px 30px rgb(0 0 0 / .16), inset 0 0 0 .5px var(--line); }
+#tabs { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 105px)); justify-content: center; align-items: center; padding: 5px 12px max(6px, calc(env(safe-area-inset-bottom) - 8px)); background: var(--page); border-top: .5px solid var(--line); }
 #tabs button { min-height: 54px; border-radius: 28px; display: grid; place-items: center; align-content: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--ink2); }
 #tabs button svg { width: 23px; height: 23px; }
 #tabs [aria-current=page] { color: var(--tint); background: var(--fill); }
