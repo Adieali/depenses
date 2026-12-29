@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes dépenses</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dépenses">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f2f2f7; --card: #fff; --ink: #000; --ink2: #6c6c70; --grid: #e2e2e6; --axis: #c6c6c8;
+  --fill: #7676801f; --bar: #f2f2f7cc; --seg: #fff;
+  --tint: #0068d9; --btn: #0070eb; --bad: #d70015; --good: #1c7a34; --switch: #34c759;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #000; --card: #1c1c1e; --ink: #fff; --ink2: #a1a1a8; --grid: #38383a; --axis: #545458;
+    --fill: #7676803d; --bar: #000000b3; --seg: #636366;
+    --tint: #409cff; --bad: #ff6961; --good: #30d158; --switch: #30d158;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  }
+}
+/* 1rem = 17 px, le corps de texte iOS. Sur iPhone, suit la taille de texte choisie dans les réglages. */
+html { font-size: 17px; }
+@supports (-webkit-touch-callout: none) { html { font: -apple-system-body; } }
+html:has(dialog[open]) { overflow: hidden; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font-family: -apple-system, system-ui, "Segoe UI", sans-serif; font-size: 1rem; line-height: 1.3; -webkit-text-size-adjust: 100%; }
+main { max-width: 560px; margin: auto; padding: 0 16px calc(env(safe-area-inset-bottom) + 32px); }
+h1, h2, p { margin: 0; }
+h1 { font-size: 2rem; font-weight: 700; letter-spacing: -.01em; margin: 4px 4px 14px; }
+h2 { font-size: 1.2rem; font-weight: 700; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; padding: 0; background: none; min-height: 44px; }
+button:active { opacity: .55; }
+:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+input:not([type=checkbox], [type=radio]), select { appearance: none; min-width: 0; min-height: 44px; border: 0; padding: 0; background: none; border-radius: 8px; }
+input::placeholder { color: var(--ink2); opacity: 1; }
+svg.i { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.muted { color: var(--ink2); font-size: .88rem; }
+.row { display: flex; gap: 8px; align-items: center; }
+.between { justify-content: space-between; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+nav { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: calc(env(safe-area-inset-top) + 6px) 16px 6px; background: var(--bar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; border-bottom: .5px solid transparent; }
+nav.stuck { border-color: var(--axis); }
+nav strong { font-weight: 600; opacity: 0; transition: opacity .2s; }
+nav.stuck strong { opacity: 1; }
+nav .pill { justify-self: start; display: flex; background: var(--fill); border-radius: 22px; }
+nav button { width: 44px; display: grid; place-items: center; color: var(--tint); }
+#openSettings { justify-self: end; background: var(--fill); border-radius: 50%; }
+
+.card { background: var(--card); border-radius: 20px; padding: 16px; }
+.head { margin: 26px 4px 8px; min-height: 30px; }
+#add { padding: 6px 6px 0 16px; }
+#line { flex: 1; font-size: 1.1rem; }
+#send { width: 44px; border-radius: 50%; display: grid; place-items: center; }
+#send span { width: 34px; height: 34px; border-radius: 50%; background: var(--btn); color: #fff; display: grid; place-items: center; }
+#add label { border-top: .5px solid var(--axis); margin: 4px 0 0; padding-right: 10px; }
+#add label input { color: var(--tint); }
+input[type=date] { text-align: right; }
+input::-webkit-date-and-time-value { text-align: right; }
+#preview { margin: 8px 16px 0; min-height: 1.3em; }
+#summary { margin-top: 10px; }
+.hero { font-size: clamp(34px, 12vw, 50px); font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+.hero small { font-size: .45em; font-weight: 600; letter-spacing: 0; color: var(--ink2); }
+.tiles { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px; margin-top: 14px; border-top: .5px solid var(--axis); padding-top: 12px; }
+.tiles .muted { font-size: .78rem; }
+.tiles b { display: block; font-weight: 600; font-size: clamp(14px, 4.4vw, 19px); white-space: nowrap; }
+
+.list { padding: 0; overflow: hidden; }
+.list > p { padding: 16px; }
+.item { display: flex; width: 100%; align-items: center; gap: 12px; text-align: left; padding-left: 16px; }
+.item:active { opacity: 1; background: var(--fill); }
+.item:focus-visible { outline-offset: -3px; border-radius: 20px; }
+.item > .body { flex: 1; min-width: 0; padding: 11px 16px 11px 0; }
+.item + .item > .body { border-top: .5px solid var(--axis); }
+.item[aria-pressed=true] { background: var(--fill); }
+.item .label { min-width: 0; overflow-wrap: anywhere; }
+.tile { width: 34px; height: 34px; border-radius: 9px; background: var(--t); color: #fff; display: grid; place-items: center; flex: none; }
+.tile svg { width: 20px; height: 20px; }
+.track { display: block; height: 6px; margin-top: 7px; border-radius: 3px; background: var(--fill); }
+.track i { display: block; height: 100%; min-width: 6px; border-radius: 3px; background: var(--s1); }
+.op .muted { display: flex; align-items: center; gap: 4px; }
+.op .muted svg { width: 13px; height: 13px; }
+.plus { color: var(--good); }
+#clearFilter { display: flex; align-items: center; gap: 4px; color: var(--tint); margin: -8px 0; }
+
+.legend { gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background: var(--c); }
+.legend .line::before { height: 3px; width: 14px; vertical-align: middle; }
+#chart { display: block; width: 100%; height: auto; }
+#chart text { fill: var(--ink2); font-size: 11px; }
+#chart .hit { fill: transparent; cursor: pointer; outline: none; }
+#chart .hit.on { fill: var(--ink); fill-opacity: .06; }
+#chart .hit:focus-visible { stroke: var(--s1); stroke-width: 2; }
+#readout { min-height: 2.8em; margin: 8px 0; }
+details { border-top: .5px solid var(--axis); margin: 0 0 -16px; }
+summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary svg { color: var(--ink2); width: 16px; height: 16px; transition: transform .2s; }
+details[open] summary svg { transform: rotate(90deg); }
+.scroll { overflow-x: auto; padding-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+th, td { text-align: right; padding: 7px 4px; border-top: .5px solid var(--axis); white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { font-weight: 600; }
+th:first-child { text-align: left; }
+
+/* Feuilles iOS : hautes, pour que le clavier ne cache pas les champs */
+dialog { width: 100%; max-width: 560px; height: calc(100dvh - env(safe-area-inset-top) - 44px); max-height: none; margin: auto auto 0; border: 0; border-radius: 26px 26px 0 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); overflow: auto; overscroll-behavior: contain; background: var(--page); color: var(--ink); }
+@media (prefers-color-scheme: dark) { dialog { background: #1c1c1e; --card: #2c2c2e; } }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: up .32s cubic-bezier(.2, .9, .3, 1); }
+  @keyframes up { from { transform: translateY(100%); } }
+}
+.bar { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: inherit; margin: 0 -16px 8px; padding: 10px 16px 6px; background: var(--page); }
+@media (prefers-color-scheme: dark) { .bar { background: #1c1c1e; } }
+.bar h2 { font-size: 1rem; font-weight: 600; grid-column: 2; }
+.bar button { color: var(--tint); justify-self: start; min-width: 44px; text-align: left; }
+.bar button.done { justify-self: end; font-weight: 600; text-align: right; grid-column: 3; }
+.group { background: var(--card); border-radius: 20px; padding-left: 16px; overflow: hidden; margin-top: 16px; }
+.group > * { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding-right: 16px; text-align: left; }
+.group > * + * { border-top: .5px solid var(--axis); }
+.group input:not([type=checkbox]), .group select { flex: 1; text-align: right; text-align-last: right; color: var(--ink2); }
+.group p { padding: 12px 16px 12px 0; }
+.group button { color: var(--tint); }
+.group .danger, .danger { color: var(--bad); }
+.group .center { justify-content: center; }
+.caption { font-size: .8rem; font-weight: 400; color: var(--ink2); margin: 7px 16px 0; }
+h3.caption { margin: 24px 16px -9px; font-size: .88rem; }
+.segment { display: grid; grid-template-columns: 1fr 1fr; background: var(--fill); border-radius: 22px; padding: 3px; border: 0; margin: 0; }
+.segment label { position: relative; text-align: center; }
+.segment input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segment span { display: block; padding: 9px; border-radius: 19px; font-weight: 500; }
+.segment :checked + span { background: var(--seg); font-weight: 600; box-shadow: 0 2px 6px rgb(0 0 0 / .12); }
+.segment :focus-visible + span { outline: 2px solid var(--tint); }
+input[role=switch] { appearance: none; flex: none; width: 51px; height: 31px; margin: 0; border-radius: 16px; background: var(--axis); position: relative; transition: background .2s; cursor: pointer; }
+input[role=switch]::before { content: ""; position: absolute; inset: 2px auto auto 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .2); transition: transform .2s; }
+input[role=switch]:checked { background: var(--switch); }
+input[role=switch]:checked::before { transform: translateX(20px); }
+#notice { background: var(--card); border-radius: 20px; padding: 12px 16px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-Alimentation" viewBox="0 0 24 24"><path d="M5 3v5a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-2.5 1-3.5 4-3.5 7 0 2.3 1 3.5 3.5 3.5"/></symbol>
+  <symbol id="i-Logement" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5.5 9v11h13V9M10 20v-6h4v6"/></symbol>
+  <symbol id="i-Transport" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11.500h14M8 18v2.500M16 18v2.500M8.5 14.800h.01M15.5 14.800h.01"/></symbol>
+  <symbol id="i-Factures" viewBox="0 0 24 24"><path fill="currentColor" d="M13 3L5 13.500h6L10 21l9-11h-6.500z"/></symbol>
+  <symbol id="i-Santé" viewBox="0 0 24 24"><path d="M9.5 4h5v5.500H20v5h-5.500V20h-5v-5.500H4v-5h5.500z"/></symbol>
+  <symbol id="i-Loisirs" viewBox="0 0 24 24"><path d="M9 18V6l10-2.500V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-Famille" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.800a3.5 3.5 0 0 1 0 6.400M18 14.200a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+  <symbol id="i-Autre" viewBox="0 0 24 24"><path stroke-width="3.5" d="M5.5 12h.01M12 12h.01M18.5 12h.01"/></symbol>
+  <symbol id="i-Revenu" viewBox="0 0 24 24"><path d="M12 3.500V16M6.5 10.500L12 16l5.5-5.500M4 20.500h16"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path stroke-width="2.6" d="M12 20V4.500M5.5 11L12 4.5 18.5 11"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.8"/><circle cx="12" cy="12" r="6.8"/><circle cx="12" cy="12" r="9" stroke-width="2.6" stroke-linecap="butt" stroke-dasharray="3.534"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9.500A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.500a3.5 3.5 0 0 1-3.5 3.500H4M7 21l-3-3 3-3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3M8 6.500L12 3l4 3.500M8 10H5.500v11h13V10H16"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12M8 11.500l4 3.5 4-3.500M8 8H5.500v13h13V8H16"/></symbol>
+</svg>
+<main>
+  <nav id="nav">
+    <span class="pill">
+      <button id="prev" aria-label="Mois précédent"><svg class="i"><use href="#i-left"/></svg></button>
+      <button id="next" aria-label="Mois suivant"><svg class="i"><use href="#i-right"/></svg></button>
+    </span>
+    <strong id="navMonth" aria-hidden="true"></strong>
+    <button id="openSettings" aria-label="Réglages"><svg class="i"><use href="#i-gear"/></svg></button>
+  </nav>
+  <h1 id="month" aria-live="polite"></h1>
+  <div id="notice" role="alert" hidden></div>
+
+  <form id="add" class="card" autocomplete="off">
+    <div class="row">
+      <input id="line" aria-label="Nouvelle opération" aria-describedby="preview" placeholder="12500 courses marché" enterkeyhint="done" autocapitalize="off" autocorrect="off" maxlength="120">
+      <button id="send" aria-label="Ajouter"><span><svg class="i"><use href="#i-up"/></svg></span></button>
+    </div>
+    <label class="row between">Date<input id="date" type="date" required></label>
+  </form>
+  <p id="preview" class="muted" aria-live="polite"></p>
+
+  <section id="summary" class="card">
+    <div class="muted" id="restLabel"></div>
+    <div class="hero" id="rest"></div>
+    <div class="muted" id="restNote"></div>
+    <div class="tiles">
+      <div><span class="muted">Gagné</span><b id="in"></b></div>
+      <div><span class="muted">Dépensé</span><b id="out"></b></div>
+      <div><span class="muted">Épargne totale</span><b id="savings"></b></div>
+    </div>
+  </section>
+
+  <div class="head row"><h2>Catégories</h2></div>
+  <section class="card list" id="cats"></section>
+
+  <div class="head row"><h2>6 derniers mois</h2></div>
+  <section class="card">
+    <div class="row legend muted">
+      <span style="--c:var(--s1)">Gagné</span><span style="--c:var(--s2)">Dépensé</span><span class="line" style="--c:var(--s3)">Reste</span>
+    </div>
+    <svg id="chart" viewBox="0 0 360 200" role="group" aria-label="Gagné, dépensé et reste sur 6 mois"></svg>
+    <div id="readout" class="muted" aria-live="polite"></div>
+    <details><summary>Voir en tableau<svg class="i"><use href="#i-right"/></svg></summary><div class="scroll"><table id="table"></table></div></details>
+  </section>
+
+  <div class="head row between"><h2>Opérations</h2><button id="clearFilter" hidden></button></div>
+  <section class="card list" id="ops"></section>
+</main>
+
+<dialog id="edit" aria-labelledby="editTitle">
+  <form id="editForm" autocomplete="off">
+    <div class="bar">
+      <button type="button" data-close>Annuler</button>
+      <h2 id="editTitle">Modifier</h2>
+      <button class="done">Enregistrer</button>
+    </div>
+    <fieldset class="segment" aria-label="Type">
+      <label><input type="radio" name="kind" value="out"><span>Dépense</span></label>
+      <label><input type="radio" name="kind" value="in"><span>Revenu</span></label>
+    </fieldset>
+    <div class="group">
+      <label>Montant (Ar)<input name="amount" required></label>
+      <label>Description<input name="label" required maxlength="120"></label>
+      <label id="catField">Catégorie<select name="cat"></select></label>
+      <label>Date<input name="date" type="date" required></label>
+    </div>
+    <div class="group"><label>Répéter chaque mois<input name="repeat" type="checkbox" role="switch"></label></div>
+    <p class="caption">Les prochains mois reprendront ces valeurs.</p>
+    <div class="group"><button type="button" id="del" class="danger center">Supprimer l'opération</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="bar"><h2 id="setTitle">Réglages</h2><button class="done" form="startForm">OK</button></div>
+  <form id="startForm" autocomplete="off">
+    <div class="group"><label>Épargne de départ (Ar)<input name="start" inputmode="numeric"></label></div>
+  </form>
+  <p class="caption">Ce que tu possédais avant d'utiliser l'application.</p>
+  <h3 class="caption">Opérations mensuelles</h3>
+  <div id="recurring" class="group"></div>
+  <h3 class="caption">Sauvegarde</h3>
+  <div class="group">
+    <button id="export">Exporter<svg class="i"><use href="#i-export"/></svg></button>
+    <button id="import">Importer<svg class="i"><use href="#i-import"/></svg></button>
+  </div>
+  <p class="caption" id="backupInfo"></p>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</dialog>
+
+<script type="module">
+import * as L from './logic.js';
+const $ = id => document.getElementById(id);
+const KEY = 'depenses';
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const nf = new Intl.NumberFormat('fr-FR'), short = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
+const ar = n => `${nf.format(n)} Ar`;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const today = () => L.isoDay(new Date());
+const thisMonth = () => today().slice(0, 7);
+const dateFmt = (iso, o) => new Date(`${iso}T12:00`).toLocaleDateString('fr-FR', o);
+const monthName = (m, o = { month: 'long', year: 'numeric' }) => dateFmt(`${m}-01`, o);
+const icon = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const TINT = { 'Alimentation': '#d9620a', 'Logement': '#5856d6', 'Transport': '#0070eb', 'Factures et abonnements': '#a87900', 'Santé': '#e0314b', 'Loisirs': '#af52de', 'Famille': '#0b8a8f', 'Autre': '#75757a' };
+const tile = c => `<span class="tile" style="--t:${TINT[c] ?? '#248a3d'}">${icon(c ? c.split(' ')[0] : 'Revenu')}</span>`;
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+let state = L.emptyState(), month = thisMonth(), filter = null, picked = null, editing = null, locked = false;
+
+function notice(msg) { $('notice').textContent = msg; $('notice').hidden = !msg; if (msg) scrollTo(0, 0); }
+// Applique un changement puis l'enregistre ; si l'écriture échoue, l'état précédent est rétabli.
+function commit(change) {
+  if (locked) { alert('Les données enregistrées sont illisibles. Importe une sauvegarde depuis les réglages.'); return false; }
+  const before = structuredClone(state);
+  try { change(); localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { state = before; alert(`Enregistrement impossible : ${e.message}`); return false; }
+  render();
+  return true;
+}
+function catchUp() {
+  if (!locked && state.recurring.length) {
+    const probe = structuredClone(state);
+    if (L.applyRecurring(probe, today(), newId)) commit(() => { state = probe; });
+  }
+}
+
+function render() {
+  const t = L.monthTotals(state.entries, month), now = thisMonth();
+  $('month').textContent = $('navMonth').textContent = cap(monthName(month));
+  $('restLabel').textContent = month === now ? 'Il te reste ce mois-ci' : 'Reste du mois';
+  $('rest').innerHTML = `${nf.format(t.rest)} <small>Ar</small>`;
+  $('restNote').textContent = t.rest < 0 ? '⚠ Tu as dépensé plus que gagné.'
+    : t.in ? `${Math.round(t.rest / t.in * 100)} % de tes revenus, à épargner` : '';
+  $('in').textContent = nf.format(t.in);
+  $('out').textContent = nf.format(t.out);
+  $('savings').textContent = nf.format(L.savings(state, month, now));
+
+  const cats = Object.entries(t.cats).sort((a, b) => b[1] - a[1]);
+  if (filter && !t.cats[filter]) filter = null;
+  $('cats').innerHTML = cats.map(([c, v]) => `<button class="item cat" data-cat="${esc(c)}" aria-pressed="${c === filter}">${tile(c)}<span class="body">
+    <span class="row between"><span class="label">${esc(c)}</span><span class="num">${ar(v)}</span></span>
+    <span class="row"><span class="track" style="flex:1"><i style="width:${v / t.out * 100}%"></i></span><span class="muted num" style="min-width:3em;text-align:right">${Math.round(v / t.out * 100)} %</span></span></span></button>`).join('') || '<p class="muted">Aucune dépense ce mois-ci.</p>';
+
+  renderChart();
+
+  const ops = state.entries.filter(e => e.date.startsWith(month) && (!filter || e.cat === filter))
+    .map((e, i) => [e, i]).sort(([a, i], [b, j]) => b.date.localeCompare(a.date) || j - i).map(([e]) => e);
+  $('clearFilter').hidden = !filter;
+  $('clearFilter').innerHTML = `${esc(filter)}${icon('close')}`;
+  $('clearFilter').setAttribute('aria-label', `Retirer le filtre ${filter}`);
+  $('ops').innerHTML = ops.map(e => `<button class="item op" data-id="${esc(e.id)}">${tile(e.cat)}<span class="body row between"><span class="label">${esc(e.label)}
+    <span class="muted">${dateFmt(e.date, { day: 'numeric', month: 'short' })} · ${esc(e.cat ?? 'Revenu')}${state.recurring.some(r => r.id === e.rid) ? ` ${icon('repeat')}` : ''}</span></span>
+    <span class="num ${e.kind === 'in' ? 'plus' : ''}">${e.kind === 'in' ? '+' : ''}${ar(e.amount)}</span></span></button>`).join('')
+    || '<p class="muted">Rien pour ce mois. Écris ta première opération en haut, par exemple « +350000 salaire ».</p>';
+}
+
+function renderChart() {
+  const months = [-5, -4, -3, -2, -1, 0].map(n => L.addMonths(month, n));
+  const data = months.map(m => ({ m, ...L.monthTotals(state.entries, m) }));
+  const max = Math.max(1000, ...data.flatMap(d => [d.in, d.out])), min = Math.min(0, ...data.map(d => d.rest));
+  const raw = (max - min) / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find(k => k * p >= raw) * p;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+  const X0 = 46, W = 360 - X0, band = W / 6, top = 8, H = 160;
+  const y = v => top + (hi - v) / (hi - lo) * H;
+  const bar = (x, v, c) => {
+    if (!v) return '';
+    const h = y(0) - y(v), r = Math.min(4, h), w = 14;
+    return `<path fill="var(${c})" d="M${x} ${y(0)}v${r - h}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>`;
+  };
+  let s = '';
+  for (let v = lo; v <= hi + step / 2; v += step)
+    s += `<line x1="${X0}" x2="360" y1="${y(v)}" y2="${y(v)}" stroke="var(${Math.abs(v) < step / 2 ? '--axis' : '--grid'})"/><text x="${X0 - 6}" y="${y(v) + 4}" text-anchor="end">${short.format(v)}</text>`;
+  const cx = i => X0 + band * (i + .5);
+  if (!picked || !months.includes(picked)) picked = month;
+  const txt = d => `${cap(monthName(d.m))} : gagné ${ar(d.in)}, dépensé ${ar(d.out)}, reste ${ar(d.rest)}`;
+  data.forEach((d, i) => {
+    s += bar(cx(i) - 15, d.in, '--s1') + bar(cx(i) + 1, d.out, '--s2');
+    s += `<text x="${cx(i)}" y="190" text-anchor="middle">${monthName(d.m, { month: 'short' })}</text>`;
+  });
+  s += `<polyline fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${data.map((d, i) => `${cx(i)},${y(d.rest)}`).join(' ')}"/>`;
+  data.forEach((d, i) => { s += `<circle cx="${cx(i)}" cy="${y(d.rest)}" r="4" fill="var(--s3)" stroke="var(--card)" stroke-width="2"/>`; });
+  data.forEach((d, i) => { s += `<rect class="hit" data-m="${d.m}" x="${cx(i) - band / 2}" y="0" width="${band}" height="198" rx="8" tabindex="0" role="img" aria-label="${txt(d)}"/>`; });
+  $('chart').innerHTML = s;
+  const show = m => {
+    picked = m;
+    $('readout').textContent = txt(data.find(d => d.m === m));
+    $('chart').querySelectorAll('.hit').forEach(r => r.classList.toggle('on', r.dataset.m === m));
+  };
+  $('chart').querySelectorAll('.hit').forEach(r => { for (const ev of ['click', 'pointerenter', 'focus']) r.addEventListener(ev, () => show(r.dataset.m)); });
+  show(picked);
+  $('table').innerHTML = '<tr><th scope="col">Mois</th><th scope="col">Gagné</th><th scope="col">Dépensé</th><th scope="col">Reste</th></tr>'
+    + data.map(d => `<tr><th scope="row">${monthName(d.m, { month: 'short', year: '2-digit' })}</th><td>${nf.format(d.in)}</td><td>${nf.format(d.out)}</td><td>${nf.format(d.rest)}</td></tr>`).join('');
+}
+
+const go = n => { month = L.addMonths(month, n); picked = null; filter = null; render(); };
+$('prev').onclick = () => go(-1);
+$('next').onclick = () => go(1);
+$('cats').onclick = e => { const b = e.target.closest('.cat'); if (b) { filter = filter === b.dataset.cat ? null : b.dataset.cat; render(); } };
+$('clearFilter').onclick = () => { filter = null; render(); };
+
+// Le mois passe dans la barre du haut quand le grand titre sort de l'écran
+new IntersectionObserver(([e]) => $('nav').classList.toggle('stuck', !e.isIntersecting), { rootMargin: '-60px 0px 0px' }).observe($('month'));
+
+// Saisie
+$('line').oninput = () => {
+  const r = L.parseLine($('line').value, state.learned);
+  $('preview').textContent = r ? `${r.kind === 'in' ? 'Revenu' : 'Dépense'} · ${ar(r.amount)}${r.cat ? ` · ${r.cat}` : ''}` : '';
+};
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const r = L.parseLine($('line').value, state.learned);
+  if (!r) { $('preview').textContent = 'Écris un montant et une description, par exemple « 12500 courses » ou « +350000 salaire ».'; return; }
+  const date = $('date').value;
+  if (!commit(() => { state.entries.push({ id: newId(), ...r, date }); month = date.slice(0, 7); picked = null; filter = null; })) return;
+  $('line').value = '';
+  $('date').value = today();
+  $('preview').textContent = `Ajouté : ${r.label}, ${ar(r.amount)}${r.cat ? ` (${r.cat})` : ''}`;
+};
+
+// Modification
+const f = $('editForm').elements;
+f.cat.innerHTML = L.CATS.map(c => `<option>${esc(c)}</option>`).join('');
+const syncCat = () => { $('catField').hidden = f.kind.value === 'in'; };
+f.kind.forEach(k => { k.onchange = syncCat; });
+f.amount.oninput = () => f.amount.setCustomValidity('');
+$('ops').onclick = e => {
+  const b = e.target.closest('.op');
+  if (!b) return;
+  editing = b.dataset.id;
+  const o = state.entries.find(x => x.id === editing);
+  f.kind.value = o.kind; f.amount.value = nf.format(o.amount); f.label.value = o.label;
+  f.cat.value = o.cat ?? 'Autre'; f.date.value = o.date;
+  f.repeat.checked = state.recurring.some(r => r.id === o.rid);
+  f.amount.setCustomValidity('');
+  syncCat();
+  $('edit').showModal();
+};
+$('editForm').onsubmit = e => {
+  e.preventDefault();
+  const amount = L.parseAmount(f.amount.value), label = f.label.value.trim();
+  if (!amount) { f.amount.setCustomValidity('Montant invalide'); f.amount.reportValidity(); return; }
+  if (!label) { f.label.value = ''; f.label.reportValidity(); return; }
+  const kind = f.kind.value, cat = kind === 'in' ? null : f.cat.value, date = f.date.value;
+  const ok = commit(() => {
+    const o = state.entries.find(x => x.id === editing);
+    if (cat && cat !== o.cat && L.norm(label)) state.learned[L.norm(label)] = cat;
+    Object.assign(o, { kind, amount, label, cat, date });
+    const r = state.recurring.find(x => x.id === o.rid), v = { kind, amount, label, cat, day: +date.slice(8) };
+    if (f.repeat.checked && r) Object.assign(r, v);
+    else if (f.repeat.checked) { o.rid = newId(); state.recurring.push({ id: o.rid, ...v, next: L.addMonths(date.slice(0, 7), 1) }); }
+    else if (r) state.recurring = state.recurring.filter(x => x !== r);
+    L.applyRecurring(state, today(), newId);
+  });
+  if (ok) $('edit').close();
+};
+$('del').onclick = () => {
+  if (confirm('Supprimer cette opération ?') && commit(() => { state.entries = state.entries.filter(x => x.id !== editing); })) $('edit').close();
+};
+
+// Réglages
+function renderSettings() {
+  $('startForm').elements.start.value = nf.format(state.start);
+  $('recurring').innerHTML = state.recurring.map(r => `<div><span>${esc(r.label)} <span class="muted">${r.kind === 'in' ? '+' : ''}${ar(r.amount)}, le ${r.day}</span></span>
+    <button class="danger" data-stop="${esc(r.id)}">Arrêter</button></div>`).join('')
+    || '<p class="muted">Aucune. Touche une opération de la liste, puis coche « Répéter chaque mois ».</p>';
+  $('backupInfo').textContent = 'Tes données sont seulement sur ce téléphone. Exporte-les de temps en temps dans Fichiers ou iCloud. '
+    + (state.lastBackup ? `Dernier export : ${dateFmt(state.lastBackup, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aucun export pour le moment.');
+}
+$('openSettings').onclick = () => { renderSettings(); $('settings').showModal(); };
+document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+$('startForm').elements.start.oninput = e => e.target.setCustomValidity('');
+$('startForm').onsubmit = e => {
+  e.preventDefault();
+  const i = e.target.elements.start, v = /^\s*0*\s*$/.test(i.value) ? 0 : L.parseAmount(i.value);
+  if (v === null) { i.setCustomValidity('Montant invalide'); i.reportValidity(); return; }
+  if (v === state.start || commit(() => { state.start = v; })) $('settings').close();
+};
+$('recurring').onclick = e => {
+  const id = e.target.dataset.stop;
+  if (id && commit(() => { state.recurring = state.recurring.filter(r => r.id !== id); })) renderSettings();
+};
+$('export').onclick = async () => {
+  const file = new File([JSON.stringify(state, null, 1)], `depenses-${today()}.json`, { type: 'application/json' });
+  try {
+    // Partage natif sur téléphone (« Enregistrer dans Fichiers »), téléchargement ailleurs.
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+  } catch (e) { if (e.name !== 'AbortError') alert(`Export impossible : ${e.message}`); return; }
+  if (commit(() => { state.lastBackup = today(); })) { renderSettings(); remind(); }
+};
+$('import').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file) return;
+  try {
+    const d = L.validate(JSON.parse(await file.text()));
+    if (!confirm(`Remplacer les données actuelles (${state.entries.length} opérations) par celles du fichier (${d.entries.length} opérations) ?`)) return;
+    const was = locked;
+    locked = false;
+    if (commit(() => { state = d; })) { catchUp(); remind(); $('settings').close(); }
+    else locked = was;
+  } catch (e) { alert(`Import impossible : ${e.message}`); }
+};
+
+function remind() {
+  if (locked) return;
+  const old = L.isoDay(new Date(Date.now() - 30 * 864e5)), first = state.entries.reduce((m, e) => e.date < m ? e.date : m, today());
+  notice((state.lastBackup ?? first) < old ? 'Pense à exporter une sauvegarde : Réglages, puis Exporter.' : '');
+}
+
+// Démarrage
+try {
+  const saved = localStorage.getItem(KEY);
+  if (saved) state = L.validate(JSON.parse(saved));
+} catch (e) {
+  locked = true; // on n'écrase jamais des données illisibles
+  notice(`Données illisibles (${e.message}). Rien n'a été effacé. Importe une sauvegarde depuis les réglages.`);
+}
+$('date').value = today();
+render(); catchUp(); remind();
+let day = today();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || day === today()) return;
+  if (month === day.slice(0, 7)) month = thisMonth();
+  day = today(); $('date').value = day;
+  render(); catchUp(); remind();
+});
+navigator.storage?.persist?.();
+navigator.serviceWorker?.register('sw.js');
+</script>
+</body>
+</html>
