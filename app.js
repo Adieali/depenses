@@ -558,7 +558,7 @@ function renderSettings() {
   $('backupInfo').textContent = 'Tes données sont seulement sur ce téléphone. Exporte-les de temps en temps dans Fichiers ou iCloud. '
     + (state.lastBackup ? `Dernier export : ${dateFmt(state.lastBackup, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aucun export pour le moment.');
 }
-function openSettings() { renderSettings(); $('settings').showModal(); }
+function openSettings() { renderSettings(); $('advanced').open = false; $('settings').showModal(); }
 $('openSettings').onclick = openSettings;
 $('startForm').elements.start.oninput = e => e.target.setCustomValidity('');
 $('startForm').onsubmit = e => {
@@ -597,6 +597,12 @@ $('file').onchange = async () => {
     if (commit(() => { state = d; })) { catchUp(); remind(); $('settings').close(); }
     else locked = was;
   } catch (e) { alert(`Import impossible : ${e.message}`); }
+};
+$('reset').onclick = () => {
+  const typed = prompt(`Tout effacer, dont ${state.entries.length} opérations ? Pour confirmer, écris EFFACER.`);
+  if (typed === null) return;
+  if (typed.trim().toUpperCase() !== 'EFFACER') { alert("Rien n'a été effacé : le mot ne correspond pas."); return; }
+  if (commit(() => { state = L.emptyState(); }, 'Tout a été effacé')) { remind(); $('settings').close(); }
 };
 function remind() {
   if (locked) return;
