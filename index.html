@@ -42,6 +42,9 @@
   <symbol id="i-rise" viewBox="0 0 24 24"><path d="M3.5 17l6-6 4 4 7-8M15 7h5.500v5.5"/></symbol>
   <symbol id="i-fall" viewBox="0 0 24 24"><path d="M3.5 7l6 6 4-4 7 8M15 17h5.500v-5.5"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V4M5.5 4.5c4-2 7 2 13 0v9.5c-6 2-9-2-13 0"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8.5h15M15 4.5l4 4-4 4M20 15.5H5M9 11.5l-4 4 4 4"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15.5" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4M8.5 15l2.5 2.2 4.5-4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M8.5 5.500H21v13H8.500L3 12zM12 9.500l5 5M17 9.500l-5 5"/></symbol>
 </svg>
 <main>
@@ -73,6 +76,7 @@
     <p id="preview" class="muted" aria-live="polite"></p>
     <div id="startBox" hidden><div class="head"><h2>Pour commencer</h2></div><section class="card list" id="startList"></section></div>
     <div id="tipsBox" hidden><div class="head"><h2>À retenir</h2></div><section class="card list" id="tips"></section></div>
+    <div class="head"><h2>Suivi</h2></div><section class="card list" id="follow"></section>
     <div id="recentBox" hidden><div class="head row between"><h2>Dernières opérations</h2><button id="seeAll" class="link">Tout voir</button></div><section class="card list" id="recent"></section></div>
   </div>
 
@@ -164,6 +168,51 @@
     <div class="group" id="limitFields"></div>
     <div class="group" id="useTipsBox"><button type="button" id="useTips">Recalculer d'après mes 3 derniers mois</button></div>
   </form>
+</dialog>
+
+<dialog id="goal" aria-labelledby="goalTitle">
+  <form id="goalForm" autocomplete="off">
+    <div class="bar"><button type="button" data-close>Annuler</button><h2 id="goalTitle">Objectif d'épargne</h2><button class="done">Enregistrer</button></div>
+    <div class="group">
+      <label>But<input name="name" required maxlength="60" placeholder="Ordinateur, voyage..."></label>
+      <label>Montant (Ar)<input name="amount" required inputmode="numeric" placeholder="3 000 000"></label>
+      <label>Date visée<input name="date" type="date"></label>
+    </div>
+    <p class="caption">La date est facultative. La progression part de ton épargne totale, épargne de départ comprise.</p>
+    <div class="group" id="goalDelBox"><button type="button" id="goalDel" class="danger" style="justify-content:center">Supprimer l'objectif</button></div>
+  </form>
+</dialog>
+
+<dialog id="debts" aria-labelledby="debtsTitle">
+  <div class="bar"><h2 id="debtsTitle">Dettes et prêts</h2><button class="done" data-close>OK</button></div>
+  <div id="debtList"></div>
+  <button class="wide" id="debtNew" style="margin-top:18px">Ajouter</button>
+  <p class="caption">Ces montants ne comptent ni dans tes dépenses, ni dans ton épargne.</p>
+</dialog>
+
+<dialog id="debt" aria-labelledby="debtTitle">
+  <form id="debtForm" autocomplete="off">
+    <div class="bar"><button type="button" data-close>Annuler</button><h2 id="debtTitle"></h2><button class="done">Enregistrer</button></div>
+    <fieldset class="segment" aria-label="Sens">
+      <label><input type="radio" name="dir" value="owed"><span>On me doit</span></label>
+      <label><input type="radio" name="dir" value="owe"><span>Je dois</span></label>
+    </fieldset>
+    <div class="group">
+      <label>Personne<input name="who" required maxlength="60" placeholder="Nom"></label>
+      <label>Montant (Ar)<input name="amount" required inputmode="numeric" placeholder="50 000"></label>
+      <label>Déjà remboursé (Ar)<input name="paid" inputmode="numeric" placeholder="0"></label>
+      <label>Date<input name="date" type="date" required></label>
+    </div>
+    <div class="group" id="debtMore">
+      <button type="button" id="debtPaid">Tout est remboursé</button>
+      <button type="button" id="debtDel" class="danger">Supprimer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="report" aria-labelledby="reportTitle">
+  <div class="bar"><h2 id="reportTitle"></h2><button class="done" data-close>OK</button></div>
+  <div id="reportBody"></div>
 </dialog>
 
 <dialog id="settings" aria-labelledby="setTitle">

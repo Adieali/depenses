@@ -161,6 +161,43 @@ export function suggestLimits(entries, currentMonth) {
   return Object.fromEntries(Object.entries(sum).map(([c, v]) => [c, Math.ceil(v / LEARN_MONTHS / 5000) * 5000]));
 }
 
+// Avancement de l'objectif. Le rythme est la moyenne épargnée sur les 3 derniers mois complets.
+export function goalStatus(state, currentMonth) {
+  const { amount, date } = state.goal, saved = savings(state, currentMonth, currentMonth), left = Math.max(0, amount - saved);
+  const months = learnedMonths(state.entries, currentMonth).slice(-3);
+  const pace = months.length ? Math.round(months.reduce((s, m) => s + monthTotals(state.entries, m).rest, 0) / months.length) : null;
+  const n = left && pace > 0 ? Math.ceil(left / pace) : null;
+  const index = m => +m.slice(0, 4) * 12 + +m.slice(5, 7);
+  const gap = date ? index(date) - index(currentMonth) : null;
+  return {
+    saved, left, pace, pct: Math.max(0, Math.min(100, Math.floor(saved / amount * 100))),
+    eta: n && n <= 600 ? addMonths(currentMonth, n - 1) : null, // l'épargne d'un mois est acquise à la fin de ce mois
+    perMonth: left && gap >= 1 ? Math.ceil(left / gap) : null,
+    late: !!left && gap !== null && gap < 1,
+  };
+}
+
+export function debtTotals(debts) {
+  const sum = dir => debts.reduce((s, d) => d.dir === dir ? s + d.amount - d.paid : s, 0);
+  return { owed: sum('owed'), owe: sum('owe') };
+}
+
+// Bilan d'un mois, comparé au précédent. null si le mois est vide.
+export function monthReport(state, month) {
+  const list = state.entries.filter(e => e.date.startsWith(month));
+  if (!list.length) return null;
+  const t = monthTotals(list, month), prev = addMonths(month, -1);
+  const before = state.entries.some(e => e.date.startsWith(prev)) ? monthTotals(state.entries, prev) : null;
+  const changes = before ? CATS.map(cat => ({ cat, diff: (t.cats[cat] ?? 0) - (before.cats[cat] ?? 0) })).filter(c => c.diff) : [];
+  return {
+    ...t, before,
+    ups: changes.filter(c => c.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 2),
+    downs: changes.filter(c => c.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 2),
+    biggest: list.filter(e => e.kind === 'out').sort((a, b) => b.amount - a.amount)[0] ?? null,
+    over: Object.keys(state.limits).filter(c => (t.cats[c] ?? 0) > state.limits[c]),
+  };
+}
+
 // Dépenses ponctuelles les plus fréquentes des 90 derniers jours, avec leur dernier montant.
 export function favorites(entries, today, n = 6) {
   const since = isoDay(new Date(new Date(`${today}T12:00`) - 90 * 864e5)), map = new Map();
@@ -174,7 +211,7 @@ export function favorites(entries, today, n = 6) {
   return [...map.values()].sort((a, b) => b.count - a.count || b.date.localeCompare(a.date)).slice(0, n);
 }
 
-export const emptyState = () => ({ v: 1, start: 0, entries: [], recurring: [], learned: {}, limits: {}, lastBackup: null });
+export const emptyState = () => ({ v: 1, start: 0, entries: [], recurring: [], learned: {}, limits: {}, goal: null, debts: [], reportSeen: null, lastBackup: null });
 
 // Vérifie des données lues (stockage ou fichier importé). Lève une erreur si une ligne est invalide.
 export function validate(d) {
@@ -188,5 +225,12 @@ export function validate(d) {
   d.recurring.forEach((r, i) => check(common(r) && Number.isInteger(r.day) && r.day >= 1 && r.day <= 31 && isDate(`${r.next}-01`) && r.next >= '2000-01', `récurrente ${i + 1}`));
   const learned = Object.fromEntries(Object.entries(d.learned ?? {}).filter(([, c]) => CATS.includes(c)));
   const limits = Object.fromEntries(Object.entries(d.limits ?? {}).filter(([c, v]) => CATS.includes(c) && validAmount(v)));
-  return { v: 1, start: d.start, entries: d.entries, recurring: d.recurring, learned, limits, lastBackup: isDate(d.lastBackup) ? d.lastBackup : null };
+  const text = s => typeof s === 'string' && s.trim() !== '';
+  const goal = d.goal ?? null, debts = d.debts ?? [];
+  check(!goal || (text(goal.name) && validAmount(goal.amount) && (goal.date === null || isDate(goal.date))), 'objectif');
+  check(Array.isArray(debts), 'dettes');
+  debts.forEach((x, i) => check(x && text(x.id) && text(x.who) && ['owed', 'owe'].includes(x.dir) && validAmount(x.amount)
+    && Number.isInteger(x.paid) && x.paid >= 0 && x.paid <= x.amount && isDate(x.date), `dette ${i + 1}`));
+  const reportSeen = isDate(`${d.reportSeen}-01`) ? d.reportSeen : null;
+  return { v: 1, start: d.start, entries: d.entries, recurring: d.recurring, learned, limits, goal, debts, reportSeen, lastBackup: isDate(d.lastBackup) ? d.lastBackup : null };
 }

@@ -103,9 +103,35 @@ function renderHome(t) {
   $('tipsBox').hidden = !tips.length;
   $('tips').innerHTML = tips.join('');
 
+  renderFollow();
+
   const last = newest(state.entries.filter(e => e.date.startsWith(month))).slice(0, 5);
   $('recentBox').hidden = !last.length;
   $('recent').innerHTML = last.map(e => opRow(e, true)).join('');
+}
+
+/* Suivi : objectif, dettes, bilan */
+const lastReport = () => month < thisMonth() ? month : L.addMonths(thisMonth(), -1);
+function goalText(g) {
+  if (!g.left) return 'Objectif atteint, bravo !';
+  if (g.late) return `La date visée est arrivée, il manque ${ar(g.left)}`;
+  const need = g.perMonth ? `${ar(g.perMonth)} à épargner par mois` : '';
+  const eta = g.eta ? `À ton rythme : ${monthName(g.eta)}` : g.pace === null ? 'Date estimée après ton premier mois complet' : g.pace <= 0 ? 'Tu n\'épargnes pas assez pour estimer une date' : 'À ce rythme, le but est encore très loin';
+  return need ? `${need}. ${eta}` : eta;
+}
+const goalTrack = g => `<span class="track"><i style="width:${g.pct}%"></i></span>`;
+function renderFollow() {
+  const rows = [];
+  if (state.goal) {
+    const g = L.goalStatus(state, thisMonth());
+    rows.push(`<button class="item" data-do="goal">${badge('flag')}<span class="body"><span class="row between"><span class="label">${esc(state.goal.name)}</span><span class="num">${g.pct} %</span></span>
+      <span class="muted">${ar(Math.max(0, g.saved))} sur ${ar(state.goal.amount)}</span>${goalTrack(g)}<span class="muted" style="display:block;margin-top:6px">${goalText(g)}</span></span></button>`);
+  } else rows.push(infoRow(badge('flag'), 'Objectif d\'épargne', 'Fixe un but et suis ta progression', 'data-do="goal"'));
+  const d = L.debtTotals(state.debts);
+  rows.push(infoRow(badge('swap'), 'Dettes et prêts', [d.owed && `On te doit ${ar(d.owed)}`, d.owe && `Tu dois ${ar(d.owe)}`].filter(Boolean).join('<br>') || 'Rien en cours', 'data-do="debts"'));
+  const m = lastReport(), r = L.monthReport(state, m);
+  if (r) rows.push(infoRow(badge('report'), `Bilan de ${monthName(m)}`, r.rest < 0 ? `${ar(-r.rest)} dépensés en trop` : `${ar(r.rest)} épargnés`, 'data-do="report"'));
+  $('follow').innerHTML = rows.join('');
 }
 
 function tipRows() {
@@ -124,6 +150,9 @@ function tipRows() {
   });
   if (!Object.keys(state.limits).length && L.suggestLimits(state.entries, thisMonth()))
     rows.unshift(infoRow(badge('target'), 'Tes seuils sont prêts', 'Touche ici pour les vérifier et les activer', 'data-do="limits"'));
+  const m = L.addMonths(thisMonth(), -1);
+  if (state.reportSeen !== m && L.monthReport(state, m))
+    rows.unshift(infoRow(badge('report'), `Ton bilan de ${monthName(m, { month: 'long' })} est prêt`, 'Touche ici pour le lire', 'data-do="report"'));
   return rows.slice(0, 4);
 }
 
@@ -294,6 +323,7 @@ function render() {
     if (v === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   $('title').textContent = { home: 'Accueil', analysis: 'Analyse', list: 'Opérations' }[tab];
+  if ($('debts').open) renderDebts();
   ({ home: renderHome, analysis: renderAnalysis, list: renderOps })[tab](t);
 }
 function show(name) { tab = name; render(); scrollTo(0, 0); }
@@ -316,6 +346,9 @@ document.addEventListener('click', e => {
   if (op) openEntry(state.entries.find(x => x.id === op.dataset.id));
   else if (act === 'settings') openSettings();
   else if (act === 'limits') openLimits();
+  else if (act === 'goal') openGoal();
+  else if (act === 'debts') { renderDebts(); $('debts').showModal(); }
+  else if (act === 'report') openReport(lastReport());
   else if (act) openEntry(null, act);
 });
 document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
@@ -434,6 +467,87 @@ $('limitsForm').onsubmit = e => {
   }
   if (commit(() => { state.limits = next; }, 'Seuils enregistrés')) $('limits').close();
 };
+
+/* ---------- Objectif, dettes, bilan ---------- */
+// Lit un champ montant ; signale l'erreur sur le champ et renvoie null si la valeur est illisible.
+function readAmount(input, optional) {
+  if (optional && /^[\s0]*$/.test(input.value)) return 0;
+  const v = L.parseAmount(input.value);
+  if (v === null) invalid(input, 'Montant invalide');
+  return v;
+}
+function invalid(input, msg) { input.setCustomValidity(msg); input.reportValidity(); return null; }
+function readText(input) { return input.value.trim() || invalid(input, 'Champ à remplir'); }
+for (const id of ['goalForm', 'debtForm']) $(id).oninput = e => { for (const i of e.currentTarget.elements) i.setCustomValidity?.(''); };
+
+const gf = $('goalForm').elements;
+function openGoal() {
+  const g = state.goal;
+  gf.name.value = g?.name ?? ''; gf.amount.value = g ? nf.format(g.amount) : ''; gf.date.value = g?.date ?? '';
+  $('goalDelBox').hidden = !g;
+  $('goal').showModal();
+}
+$('goalForm').onsubmit = e => {
+  e.preventDefault();
+  const name = readText(gf.name), amount = name && readAmount(gf.amount);
+  if (amount && commit(() => { state.goal = { name, amount, date: gf.date.value || null }; }, 'Objectif enregistré')) $('goal').close();
+};
+$('goalDel').onclick = () => { if (commit(() => { state.goal = null; }, 'Objectif supprimé')) $('goal').close(); };
+
+const df = $('debtForm').elements;
+let debtId = null;
+function renderDebts() {
+  const row = d => { const left = d.amount - d.paid;
+    return `<button class="item" data-debt="${esc(d.id)}">${badge(left ? 'swap' : 'check')}<span class="body row between"><span class="label">${esc(d.who)}
+      <span class="muted" style="display:block">${dateFmt(d.date, { day: 'numeric', month: 'short', year: 'numeric' })}${d.paid && left ? ` · ${ar(d.paid)} remboursés` : ''}</span></span><span class="num">${ar(left || d.amount)}</span></span></button>`; };
+  const part = (title, list) => list.length ? `<h3 class="caption">${title}</h3><div class="card list">${list.map(row).join('')}</div>` : '';
+  const open = dir => state.debts.filter(d => d.dir === dir && d.paid < d.amount), t = L.debtTotals(state.debts);
+  $('debtList').innerHTML = part(`On te doit ${ar(t.owed)}`, open('owed')) + part(`Tu dois ${ar(t.owe)}`, open('owe')) + part('Remboursé', state.debts.filter(d => d.paid === d.amount))
+    || `<div class="card empty">${badge('swap')}<h3>Rien en cours</h3><p class="muted">Note ici l'argent que tu prêtes ou que tu empruntes.</p></div>`;
+}
+function openDebt(d) {
+  debtId = d?.id ?? null;
+  df.dir.value = d?.dir ?? 'owed'; df.who.value = d?.who ?? ''; df.amount.value = d ? nf.format(d.amount) : '';
+  df.paid.value = d?.paid ? nf.format(d.paid) : ''; df.date.value = d?.date ?? today();
+  $('debtTitle').textContent = d ? 'Modifier' : 'Nouveau';
+  $('debtMore').hidden = !d;
+  $('debtPaid').hidden = d?.paid === d?.amount;
+  $('debt').showModal();
+}
+$('debtNew').onclick = () => openDebt();
+$('debtList').onclick = e => { const b = e.target.closest('[data-debt]'); if (b) openDebt(state.debts.find(d => d.id === b.dataset.debt)); };
+$('debtForm').onsubmit = e => {
+  e.preventDefault();
+  const who = readText(df.who), amount = who && readAmount(df.amount), paid = amount && readAmount(df.paid, true);
+  if (!amount || paid === null) return;
+  if (paid > amount) { invalid(df.paid, 'Plus que le montant de départ'); return; }
+  const v = { who, dir: df.dir.value, amount, paid, date: df.date.value };
+  if (commit(() => {
+    const d = state.debts.find(x => x.id === debtId);
+    if (d) Object.assign(d, v); else state.debts.push({ id: newId(), ...v });
+  })) $('debt').close();
+};
+$('debtPaid').onclick = () => { if (commit(() => { const d = state.debts.find(x => x.id === debtId); d.paid = d.amount; })) $('debt').close(); };
+$('debtDel').onclick = () => {
+  if (confirm('Supprimer cette ligne ?') && commit(() => { state.debts = state.debts.filter(x => x.id !== debtId); })) $('debt').close();
+};
+
+function openReport(m) {
+  const r = L.monthReport(state, m), prev = monthName(L.addMonths(m, -1), { month: 'long' });
+  if (!r) return;
+  const diff = r.before && r.rest - r.before.rest, rows = [];
+  const move = (c, up) => infoRow(tile(c.cat), `${esc(c.cat)} : ${up ? '+' : '-'}${ar(Math.abs(c.diff))}`, `par rapport au mois de ${prev}`);
+  rows.push(...r.over.map(c => infoRow(badge('warn', 'bad'), `${esc(c)} : seuil dépassé`, `${ar(r.cats[c])} sur ${ar(state.limits[c])}`)));
+  rows.push(...r.ups.map(c => move(c, true)), ...r.downs.map(c => move(c, false)));
+  if (r.biggest) rows.push(infoRow(tile(r.biggest.cat), `Plus grosse dépense : ${esc(r.biggest.label)}`, `${ar(r.biggest.amount)}, le ${dateFmt(r.biggest.date, { day: 'numeric', month: 'long' })}`));
+  $('reportTitle').textContent = `Bilan de ${monthName(m)}`;
+  $('reportBody').innerHTML = `<section class="card" id="reportHead"><span class="muted">${r.rest < 0 ? 'Dépensé en trop' : 'Épargné'}</span><div class="big">${nf.format(Math.abs(r.rest))} <small>Ar</small></div>
+    <span class="muted">${r.before ? diff === 0 ? `autant qu'en ${prev}` : `${ar(Math.abs(diff))} de ${diff > 0 ? 'mieux' : 'moins'} qu'en ${prev}` : 'Ton premier mois suivi'}</span></section>
+    <div class="duo"><section class="card"><span class="muted">Gagné</span><b>${ar(r.in)}</b></section><section class="card" style="margin:0"><span class="muted">Dépensé</span><b>${ar(r.out)}</b></section></div>
+    ${rows.length ? `<h3 class="caption" style="margin-bottom:7px">À retenir</h3><section class="card list">${rows.join('')}</section>` : ''}`;
+  $('report').showModal();
+  if (!locked && m === L.addMonths(thisMonth(), -1) && state.reportSeen !== m) commit(() => { state.reportSeen = m; });
+}
 
 /* ---------- Réglages ---------- */
 function renderSettings() {

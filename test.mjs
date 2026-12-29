@@ -40,8 +40,9 @@ for (const [k, v] of [['amount', '5'], ['amount', -1], ['date', '2026-02-30'], [
 }
 assert.throws(() => L.validate(null));
 // Données de l'ancienne version, sans seuils
-const old = structuredClone(s); delete old.limits;
-assert.deepEqual(L.validate(old).limits, {});
+const old = structuredClone(s);
+for (const k of ['limits', 'goal', 'debts', 'reportSeen']) delete old[k];
+assert.deepEqual(L.validate(old), s);
 
 // Seuils : rien avant 3 mois complets, premier mois entamé tard ignoré
 const o = (date, amount, cat = 'Transport', kind = 'out') => ({ id: date + amount, kind, amount, label: 'bus', cat: kind === 'in' ? null : cat, date });
@@ -60,4 +61,27 @@ assert.deepEqual(L.dailyCumul(q, '2027-02').slice(0, 3), [0, 20000, 20000]);
 const st = { ...L.emptyState(), limits: { Transport: 25000 }, entries: [o('2027-01-05', 10000), o('2027-01-25', 90000), o('2027-02-05', 20000)] };
 assert.deepEqual(L.insights(st, '2027-02-10').map(x => [x.k, x.pct]), [['near', undefined], ['total', 100], ['rise', 100], ['top', 100]]);
 assert.equal(L.favorites(q, '2027-03-10')[0].amount, 31000);
+// Objectif : rythme, date estimée, effort mensuel
+const g = { ...L.emptyState(), start: 100000, goal: { name: 'PC', amount: 400000, date: '2027-06-15' },
+  entries: [o('2027-01-01', 200000, null, 'in'), o('2027-01-02', 100000), o('2027-02-01', 150000, null, 'in'), o('2027-02-02', 100000)] };
+let gs = L.goalStatus(g, '2027-03'); // épargne 250 000, reste 150 000, rythme 75 000
+assert.deepEqual([gs.saved, gs.left, gs.pace, gs.pct, gs.eta, gs.perMonth, gs.late], [250000, 150000, 75000, 62, '2027-04', 50000, false]);
+assert.equal(L.goalStatus({ ...g, goal: { ...g.goal, date: '2027-03-31' } }, '2027-03').late, true);
+gs = L.goalStatus({ ...g, start: 900000 }, '2027-03');
+assert.deepEqual([gs.left, gs.pct, gs.eta, gs.perMonth, gs.late], [0, 100, null, null, false]);
+assert.equal(L.goalStatus({ ...g, entries: [] }, '2027-03').pace, null);
+
+// Dettes : hors dépenses, remboursement partiel
+const debt = { id: 'd', who: 'Ami', dir: 'owed', amount: 50000, paid: 20000, date: '2027-01-01' };
+assert.deepEqual(L.debtTotals([debt, { ...debt, dir: 'owe', paid: 0 }]), { owed: 30000, owe: 50000 });
+assert.equal(L.monthTotals(g.entries, '2027-01').out, 100000);
+
+// Bilan mensuel
+const rp = L.monthReport({ ...g, limits: { Transport: 90000 } }, '2027-02');
+assert.deepEqual([rp.rest, rp.before.rest, rp.ups, rp.downs, rp.biggest.amount, rp.over], [50000, 100000, [], [], 100000, ['Transport']]);
+assert.deepEqual(L.monthReport({ ...L.emptyState(), entries: [...q, o('2027-02-05', 7000, 'Santé')] }, '2027-02').ups, [{ cat: 'Transport', diff: 10000 }, { cat: 'Santé', diff: 7000 }]);
+assert.equal(L.monthReport(g, '2027-05'), null);
+const full = { ...g, debts: [debt], reportSeen: '2027-02' };
+assert.deepEqual(L.validate(JSON.parse(JSON.stringify(full))), full);
+for (const bad of [{ debts: [{ ...debt, paid: 60000 }] }, { debts: [{ ...debt, dir: 'x' }] }, { goal: { name: '', amount: 5, date: null } }]) assert.throws(() => L.validate({ ...full, ...bad }));
 console.log('OK');
