@@ -39,4 +39,25 @@ for (const [k, v] of [['amount', '5'], ['amount', -1], ['date', '2026-02-30'], [
   const c = structuredClone(s); c.entries[0][k] = v; assert.throws(() => L.validate(c), undefined, k);
 }
 assert.throws(() => L.validate(null));
+// Données de l'ancienne version, sans seuils
+const old = structuredClone(s); delete old.limits;
+assert.deepEqual(L.validate(old).limits, {});
+
+// Seuils : rien avant 3 mois complets, premier mois entamé tard ignoré
+const o = (date, amount, cat = 'Transport', kind = 'out') => ({ id: date + amount, kind, amount, label: 'bus', cat: kind === 'in' ? null : cat, date });
+const q = [o('2027-01-02', 10000), o('2027-02-02', 20000), o('2027-03-02', 31000)];
+assert.equal(L.suggestLimits(q, '2027-03'), null);
+assert.deepEqual(L.suggestLimits(q, '2027-04'), { Transport: 25000 });
+assert.deepEqual(L.learnedMonths([o('2026-12-29', 5), ...q], '2027-03'), ['2027-01', '2027-02']);
+
+// Budget par jour : charge mensuelle à venir déduite
+const b = { ...L.emptyState(), entries: [o('2027-01-01', 100000, null, 'in'), o('2027-01-20', 40000)], recurring: [{ kind: 'out', amount: 10000, next: '2027-01', day: 30 }] };
+assert.deepEqual(L.dailyBudget(b, '2027-01-22'), { perDay: 5000, days: 10, upcoming: 10000 });
+assert.equal(L.dailyBudget(L.emptyState(), '2027-01-22'), null);
+assert.deepEqual(L.dailyCumul(q, '2027-02').slice(0, 3), [0, 20000, 20000]);
+
+// Conseils : comparaison à la même date, seuil à 80 %
+const st = { ...L.emptyState(), limits: { Transport: 25000 }, entries: [o('2027-01-05', 10000), o('2027-01-25', 90000), o('2027-02-05', 20000)] };
+assert.deepEqual(L.insights(st, '2027-02-10').map(x => [x.k, x.pct]), [['near', undefined], ['total', 100], ['rise', 100], ['top', 100]]);
+assert.equal(L.favorites(q, '2027-03-10')[0].amount, 31000);
 console.log('OK');

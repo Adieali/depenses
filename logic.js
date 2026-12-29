@@ -67,7 +67,7 @@ export function addMonths(month, n) {
   const [y, m] = month.split('-').map(Number);
   return isoDay(new Date(y, m - 1 + n, 1)).slice(0, 7);
 }
-const lastDay = month => { const [y, m] = month.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+export const lastDay = month => { const [y, m] = month.split('-').map(Number); return new Date(y, m, 0).getDate(); };
 
 export function monthTotals(entries, month) {
   const t = { in: 0, out: 0, rest: 0, cats: {} };
@@ -103,7 +103,78 @@ export function applyRecurring(state, today, newId) {
   return n;
 }
 
-export const emptyState = () => ({ v: 1, start: 0, entries: [], recurring: [], learned: {}, lastBackup: null });
+// Dépenses cumulées jour par jour : [jour 1, jour 2, ...]
+export function dailyCumul(entries, month) {
+  const days = Array(lastDay(month)).fill(0);
+  for (const e of entries) if (e.kind === 'out' && e.date.startsWith(month)) days[+e.date.slice(8) - 1] += e.amount;
+  let sum = 0;
+  return days.map(v => sum += v);
+}
+
+// Ce qu'on peut dépenser par jour jusqu'à la fin du mois, charges mensuelles à venir déduites. null sans revenu saisi.
+export function dailyBudget(state, today) {
+  const month = today.slice(0, 7), t = monthTotals(state.entries, month);
+  if (!t.in) return null;
+  const upcoming = state.recurring.filter(r => r.kind === 'out' && r.next === month).reduce((s, r) => s + r.amount, 0);
+  const days = lastDay(month) - +today.slice(8) + 1;
+  return { perDay: Math.floor((t.rest - upcoming) / days), days, upcoming };
+}
+
+// Compare avec le mois dernier arrêté à la même date, et signale les seuils atteints à 80 %.
+export function insights(state, today) {
+  const month = today.slice(0, 7), prev = addMonths(month, -1), out = [];
+  const now = monthTotals(state.entries.filter(e => e.date <= today), month);
+  const before = monthTotals(state.entries.filter(e => e.date.slice(8) <= today.slice(8)), prev);
+  const full = monthTotals(state.entries, month);
+  if (full.in && full.rest < 0) out.push({ k: 'negative', amount: -full.rest });
+  const ratio = ([c, l]) => (full.cats[c] ?? 0) / l;
+  for (const [cat, limit] of Object.entries(state.limits).sort((a, b) => ratio(b) - ratio(a))) {
+    const spent = full.cats[cat] ?? 0;
+    if (spent >= limit * .8) out.push({ k: spent > limit ? 'over' : 'near', cat, spent, limit });
+  }
+  const pct = (a, b) => Math.round((a - b) / b * 100);
+  if (before.out && now.out) {
+    out.push({ k: 'total', pct: pct(now.out, before.out) });
+    const rise = Object.keys(now.cats).filter(c => before.cats[c] && pct(now.cats[c], before.cats[c]) >= 20)
+      .sort((a, b) => (now.cats[b] - before.cats[b]) - (now.cats[a] - before.cats[a]))[0];
+    if (rise) out.push({ k: 'rise', cat: rise, pct: pct(now.cats[rise], before.cats[rise]) });
+  }
+  const top = Object.entries(now.cats).sort((a, b) => b[1] - a[1])[0];
+  if (top) out.push({ k: 'top', cat: top[0], pct: Math.round(top[1] / now.out * 100) });
+  return out;
+}
+
+// Mois terminés avec des dépenses. Le tout premier mois est ignoré s'il a été commencé après le 5.
+export const LEARN_MONTHS = 3;
+export function learnedMonths(entries, currentMonth) {
+  const outs = entries.filter(e => e.kind === 'out').map(e => e.date).sort();
+  const months = [...new Set(outs.map(d => d.slice(0, 7)))];
+  if (outs.length && +outs[0].slice(8) > 5) months.shift();
+  return months.filter(m => m < currentMonth);
+}
+// Seuils proposés après 3 mois complets : moyenne des 3 derniers, arrondie aux 5 000 Ar supérieurs. null avant.
+export function suggestLimits(entries, currentMonth) {
+  const months = learnedMonths(entries, currentMonth).slice(-LEARN_MONTHS);
+  if (months.length < LEARN_MONTHS) return null;
+  const sum = {};
+  for (const m of months) for (const [c, v] of Object.entries(monthTotals(entries, m).cats)) sum[c] = (sum[c] ?? 0) + v;
+  return Object.fromEntries(Object.entries(sum).map(([c, v]) => [c, Math.ceil(v / LEARN_MONTHS / 5000) * 5000]));
+}
+
+// Dépenses ponctuelles les plus fréquentes des 90 derniers jours, avec leur dernier montant.
+export function favorites(entries, today, n = 6) {
+  const since = isoDay(new Date(new Date(`${today}T12:00`) - 90 * 864e5)), map = new Map();
+  for (const e of entries) {
+    if (e.kind !== 'out' || e.rid || e.date < since) continue;
+    const k = norm(e.label), f = map.get(k) ?? { count: 0, date: '' };
+    f.count++;
+    if (e.date >= f.date) Object.assign(f, { label: e.label, cat: e.cat, amount: e.amount, date: e.date });
+    map.set(k, f);
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || b.date.localeCompare(a.date)).slice(0, n);
+}
+
+export const emptyState = () => ({ v: 1, start: 0, entries: [], recurring: [], learned: {}, limits: {}, lastBackup: null });
 
 // Vérifie des données lues (stockage ou fichier importé). Lève une erreur si une ligne est invalide.
 export function validate(d) {
@@ -116,5 +187,6 @@ export function validate(d) {
   d.entries.forEach((e, i) => check(common(e) && isDate(e.date), `opération ${i + 1}`));
   d.recurring.forEach((r, i) => check(common(r) && Number.isInteger(r.day) && r.day >= 1 && r.day <= 31 && isDate(`${r.next}-01`) && r.next >= '2000-01', `récurrente ${i + 1}`));
   const learned = Object.fromEntries(Object.entries(d.learned ?? {}).filter(([, c]) => CATS.includes(c)));
-  return { v: 1, start: d.start, entries: d.entries, recurring: d.recurring, learned, lastBackup: isDate(d.lastBackup) ? d.lastBackup : null };
+  const limits = Object.fromEntries(Object.entries(d.limits ?? {}).filter(([c, v]) => CATS.includes(c) && validAmount(v)));
+  return { v: 1, start: d.start, entries: d.entries, recurring: d.recurring, learned, limits, lastBackup: isDate(d.lastBackup) ? d.lastBackup : null };
 }
